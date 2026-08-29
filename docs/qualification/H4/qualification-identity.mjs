@@ -9,7 +9,7 @@ function git(root, args) {
 
 function resolveCommit(root, ref) {
   if (typeof ref !== 'string' || ref.trim().length === 0) {
-    throw new Error('An explicit H4 qualification target ref is required. Use --qualification-target <ref>.');
+    throw new Error('An explicit H4 qualification target ref is required via UMG_H4_QUALIFICATION_TARGET.');
   }
   const result = git(root, ['rev-parse', '--verify', `${ref}^{commit}`]);
   if (result.status !== 0) {

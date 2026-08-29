@@ -27,12 +27,12 @@ let invocationStartingHead;
 let qualificationTargetRef;
 let qualificationTargetCommit;
 
-function argumentValue(name) {
-  const index = process.argv.indexOf(name);
-  if (index < 0 || index === process.argv.length - 1 || process.argv[index + 1].startsWith('--')) {
-    throw new Error(`An explicit ${name} value is required.`);
+function qualificationTargetValue() {
+  const value = process.env.UMG_H4_QUALIFICATION_TARGET?.trim();
+  if (!value) {
+    throw new Error('An explicit UMG_H4_QUALIFICATION_TARGET value is required.');
   }
-  return process.argv[index + 1];
+  return value;
 }
 
 function spawnChecked(command, args, options = {}) {
@@ -633,7 +633,7 @@ function writeReport(path, data) {
 async function main() {
   mkdirSync(artifactRoot, { recursive: true });
   invocationStartingHead = gitHead(repoRoot);
-  qualificationTargetRef = argumentValue('--qualification-target');
+  qualificationTargetRef = qualificationTargetValue();
   const identity = createQualificationIdentity(repoRoot, qualificationTargetRef, invocationStartingHead);
   qualificationTargetCommit = identity.qualificationTargetCommit;
   const preflightStatusLines = git(repoRoot, ['status', '--porcelain']).stdout.split(/\r?\n/u).filter(Boolean);
