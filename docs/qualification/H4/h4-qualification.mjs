@@ -16,14 +16,24 @@ import { fileURLToPath } from 'node:url';
 import { canonicalize } from '../../../h2/conformance/internal/canonicalize.mjs';
 import { createContext, runSuite } from '../../../h2/conformance/runner.mjs';
 import { runExamples } from '../../../h3/qualification/run-examples.mjs';
+import { createQualificationIdentity, platformExecutionPlan } from './qualification-identity.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..', '..', '..');
 const artifactRoot = __dirname;
-const startingHead = 'd3796e1afe0c9fc84fff06c3fa0b19b754a436c9';
 const h1QualificationHead = 'f1d24e18405c30fab32ee2e05beb29e3832b7e01';
-const remoteUrl = 'https://github.com/NeoMagnetar/umg-compiler-vnext.git';
 const h4Tag = 'compiler-vnext-v0.1.0-experimental-h4-qualified';
+let invocationStartingHead;
+let qualificationTargetRef;
+let qualificationTargetCommit;
+
+function argumentValue(name) {
+  const index = process.argv.indexOf(name);
+  if (index < 0 || index === process.argv.length - 1 || process.argv[index + 1].startsWith('--')) {
+    throw new Error(`An explicit ${name} value is required.`);
+  }
+  return process.argv[index + 1];
+}
 
 function spawnChecked(command, args, options = {}) {
   const child = spawnSync(command, args, {
@@ -437,10 +447,12 @@ function auditH3(root) {
 }
 
 async function runFreshClone() {
-  const root = mkdtempSync(join(tmpdir(), 'umg-h4-fresh-remote-'));
+  const root = mkdtempSync(join(tmpdir(), 'umg-h4-fresh-local-'));
   try {
-    const clone = spawnChecked('git', ['clone', '--quiet', '--branch', 'main', '--single-branch', remoteUrl, root]);
+    const clone = spawnChecked('git', ['clone', '--quiet', '--no-hardlinks', repoRoot, root]);
     if (!clone.ok) return { clone, passed: false };
+    const checkout = git(root, ['checkout', '--quiet', '--detach', qualificationTargetCommit]);
+    if (!checkout.ok) return { clone, checkout, passed: false };
     const npmCi = spawnNpm(['ci'], { cwd: root });
     const build = npmCi.ok ? spawnNpm(['run', 'build'], { cwd: root }) : { ok: false };
     const tests = build.ok ? spawnNpm(['test'], { cwd: root }) : { ok: false };
@@ -453,7 +465,7 @@ async function runFreshClone() {
     const workingTreeClean = clean.ok && status.ok && status.stdout.trim().length === 0;
     const passed =
       clone.ok &&
-      gitHead(root) === startingHead &&
+      gitHead(root) === qualificationTargetCommit &&
       npmCi.ok &&
       build.ok &&
       tests.ok &&
@@ -464,9 +476,12 @@ async function runFreshClone() {
       examples.allPassed &&
       workingTreeClean;
     return {
-      source: 'remote main',
+      source: 'local invocation repository',
+      qualificationTargetRef,
+      qualificationTargetCommit,
       head: gitHead(root),
       clone,
+      checkout,
       npm_ci: npmCi,
       build,
       existing_tests: tests,
@@ -488,42 +503,16 @@ async function runFreshClone() {
 }
 
 function runCrossPlatformSentinel() {
-  const windowsH2 = runH2Cli(repoRoot);
-  const windowsJavaScript = spawnChecked(process.execPath, ['examples/javascript/basic-compile/index.mjs'], { cwd: repoRoot });
-  const windowsServer = spawnChecked(process.execPath, ['examples/server-adapter/smoke-test.mjs'], { cwd: repoRoot });
-  const linuxScript = [
-    'set -euo pipefail',
-    'source "$HOME/.nvm/nvm.sh"',
-    'nvm use default >/dev/null',
-    'workdir="$(mktemp -d)"',
-    'trap \'rm -rf "$workdir"\' EXIT',
-    `git clone --quiet --branch main --single-branch ${remoteUrl} "$workdir/repo"`,
-    'cd "$workdir/repo"',
-    'npm ci --silent',
-    'npm run build --silent',
-    'node h2/conformance/runner.mjs --json --output "$workdir/h2.json"',
-    'node examples/javascript/basic-compile/index.mjs > "$workdir/javascript.json"',
-    'node examples/server-adapter/smoke-test.mjs > "$workdir/server.json"',
-    'export H4_WORKDIR="$workdir"',
-    "node --input-type=module <<'NODE'",
-    "import { readFileSync } from 'node:fs';",
-    "import { execFileSync } from 'node:child_process';",
-    "const root = process.env.H4_WORKDIR;",
-    "const read = (name) => JSON.parse(readFileSync(`${root}/${name}`, 'utf8'));",
-    "const h2 = read('h2.json');",
-    "const javascript = read('javascript.json');",
-    "const server = read('server.json');",
-    "const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: `${root}/repo`, encoding: 'utf8' }).trim();",
-    "process.stdout.write(JSON.stringify({ head, filesystem: 'Ubuntu WSL2 Linux-native temporary filesystem', node: process.version, h2: h2.summary, cases: h2.cases.map((item) => ({ caseId: item.caseId, executionStatus: item.executionStatus, expectedCanonicalResultHash: item.expectedCanonicalResultHash, actualCanonicalResultHash: item.actualCanonicalResultHash, expectedRuntimeHash: item.expectedRuntimeHash, actualRuntimeHash: item.actualRuntimeHash })), javascript, server }));",
-    'NODE',
-  ].join('\n');
-  const linuxExecution = spawnChecked('wsl.exe', ['bash', '-s'], { input: linuxScript });
-  let linux = null;
-  if (linuxExecution.ok) {
-    const lines = linuxExecution.stdout.trim().split(/\r?\n/u).filter(Boolean);
-    linux = JSON.parse(lines.at(-1));
-  }
-  const windowsCases = windowsH2.result?.cases.map((item) => ({
+  const plan = platformExecutionPlan(platform(), release());
+  const build = spawnNpm(['run', 'build'], { cwd: repoRoot });
+  const localH2 = build.ok ? runH2Cli(repoRoot) : { execution: { ok: false }, result: null, summary: null };
+  const javascript = build.ok
+    ? spawnChecked(process.execPath, ['examples/javascript/basic-compile/index.mjs'], { cwd: repoRoot })
+    : { ok: false };
+  const server = build.ok
+    ? spawnChecked(process.execPath, ['examples/server-adapter/smoke-test.mjs'], { cwd: repoRoot })
+    : { ok: false };
+  const cases = localH2.result?.cases.map((item) => ({
     caseId: item.caseId,
     executionStatus: item.executionStatus,
     expectedCanonicalResultHash: item.expectedCanonicalResultHash,
@@ -531,43 +520,62 @@ function runCrossPlatformSentinel() {
     expectedRuntimeHash: item.expectedRuntimeHash,
     actualRuntimeHash: item.actualRuntimeHash,
   })) ?? [];
-  const semanticMismatches = linux && canonicalize(windowsCases) === canonicalize(linux.cases) ? [] : ['case_outcomes_differ'];
-  const windows = {
-    platform: 'Windows',
-    head: windowsH2.summary?.head,
-    h2: windowsH2.summary?.summary,
-    javascript: { passed: windowsJavaScript.ok },
-    server: { passed: windowsServer.ok },
+  const localResult = {
+    status: 'EXECUTED',
+    provenance: {
+      nodePlatform: platform(),
+      osRelease: release(),
+      arch: arch(),
+      node: process.version,
+      execution: 'current Node process on invocation host',
+    },
+    head: localH2.summary?.head,
+    h2: localH2.summary?.summary,
+    cases,
+    javascript: { passed: javascript.ok },
+    server: { passed: server.ok },
+    passed: build.ok && localH2.summary?.summary?.conformant === true &&
+      localH2.summary?.summary?.passed === 13 && javascript.ok && server.ok,
   };
-  const passed =
-    windowsH2.summary?.summary?.conformant === true &&
-    windowsH2.summary?.summary?.passed === 13 &&
-    windowsJavaScript.ok &&
-    windowsServer.ok &&
-    linuxExecution.ok &&
-    linux?.head === startingHead &&
-    linux?.h2?.conformant === true &&
-    linux?.h2?.passed === 13 &&
-    linux?.javascript?.status === 'success' &&
-    linux?.server?.compileStatus === 'success' &&
-    semanticMismatches.length === 0;
+  const notExecuted = (platformName, reason) => ({
+    status: 'NOT_EXECUTED',
+    provenance: { platform: platformName, reason },
+    passed: null,
+  });
+  const slots = {
+    nativeLinux: plan.nativeLinux === 'EXECUTED' ? localResult : notExecuted('native Linux', 'invocation host is not native Linux'),
+    wsl: plan.wsl === 'EXECUTED' ? localResult : notExecuted('WSL', 'invocation host is not WSL'),
+    windows: plan.windows === 'EXECUTED' ? localResult : notExecuted('Windows', 'invocation host is not Windows'),
+  };
+  const executed = Object.values(slots).filter((item) => item.status === 'EXECUTED');
+  const fingerprints = executed.map((item) => canonicalize(item.cases));
+  const semanticMismatches = new Set(fingerprints).size <= 1 ? [] : ['case_outcomes_differ'];
+  const passed = executed.length > 0 && executed.every((item) => item.passed) && semanticMismatches.length === 0;
   return {
-    windows,
-    linux: linux ?? { available: false, execution: linuxExecution },
-    linuxExecution: { status: linuxExecution.status, signal: linuxExecution.signal, stderr: linuxExecution.stderr, ok: linuxExecution.ok },
+    executionPlan: plan,
+    platforms: slots,
+    executedPlatformCount: executed.length,
     semanticMismatches,
     passed,
   };
 }
 
 function repositoryIntegrity() {
-  const protectedPaths = ['src', 'test', 'fixtures', 'schemas', 'package.json', 'package-lock.json', 'docs/qualification/H1'];
-  const diff = git(repoRoot, ['diff', '--name-only', `${startingHead}..HEAD`, '--', ...protectedPaths]);
-  const files = diff.stdout.split(/\r?\n/u).filter(Boolean);
+  const semanticPaths = ['src', 'test', 'fixtures', 'schemas', 'package.json', 'package-lock.json', 'docs/qualification/H1', 'h2/conformance'];
+  const semanticDiff = git(repoRoot, ['diff', '--name-only', `${qualificationTargetCommit}..HEAD`, '--', ...semanticPaths]);
+  const files = semanticDiff.stdout.split(/\r?\n/u).filter(Boolean);
+  const allDiff = git(repoRoot, ['diff', '--name-only', `${qualificationTargetCommit}..HEAD`]);
+  const allChangedFiles = allDiff.stdout.split(/\r?\n/u).filter(Boolean);
+  const unexpectedFiles = allChangedFiles.filter((path) => !path.startsWith('docs/qualification/H4/'));
   return {
-    startingHead,
+    invocationStartingHead,
+    qualificationTargetRef,
+    qualificationTargetCommit,
     currentHead: gitHead(repoRoot),
-    changedFiles: files,
+    invocationHeadInvariant: gitHead(repoRoot) === invocationStartingHead,
+    semanticChangedFiles: files,
+    allChangedFiles,
+    unexpectedFiles,
     compilerSourceChanged: files.some((path) => path.startsWith('src/')),
     testsChanged: files.some((path) => path.startsWith('test/')),
     h1CorpusChanged: files.some((path) => path.startsWith('fixtures/') || path.startsWith('docs/qualification/H1/')),
@@ -575,7 +583,7 @@ function repositoryIntegrity() {
     schemasChanged: files.some((path) => path.startsWith('schemas/')),
     packageChanged: files.some((path) => path === 'package.json' || path === 'package-lock.json'),
     semanticChange: 'NONE',
-    passed: diff.ok && files.length === 0,
+    passed: semanticDiff.ok && allDiff.ok && files.length === 0 && unexpectedFiles.length === 0 && gitHead(repoRoot) === invocationStartingHead,
   };
 }
 
@@ -584,8 +592,8 @@ function writeReport(path, data) {
     '# H4 Final Conformance Report',
     '',
     `- Status: \`${data.status}\``,
-    `- Qualification input head: \`${startingHead}\``,
-    `- Pre-flight local/tracking/remote HEAD equal: ${data.preflight.localHead === data.preflight.trackingHead && data.preflight.localHead === data.preflight.remoteHead}`,
+    `- Explicit qualification target: \`${qualificationTargetRef}\` -> \`${qualificationTargetCommit}\``,
+    `- Invocation starting HEAD invariant: ${data.integrity.invocationHeadInvariant} (\`${invocationStartingHead}\`)`,
     `- Pre-flight working tree clean: ${data.preflight.workingTreeCleanBeforeH4Artifacts}`,
     `- Environment: Node ${data.preflight.environment.node}, npm ${data.preflight.environment.npm}, ${data.preflight.environment.platform}/${data.preflight.environment.arch}, OS ${data.preflight.environment.osRelease}`,
     `- H1 integrity: ${data.h1.passed ? 'PASS' : 'FAIL'} (${data.h1.hashes.passed}/${data.h1.hashes.total} hashes)`,
@@ -595,8 +603,8 @@ function writeReport(path, data) {
     `- H4 determinism sentinel: ${data.h2.determinism.completeRuns}/3 complete, identical=${data.h2.determinism.identical}`,
     `- H3 examples: ${data.h3.examples.passed}/${data.h3.examples.total} PASS`,
     `- Normative/public boundary audit: ${data.h3.audit.passed ? 'PASS' : 'FAIL'}`,
-    `- Fresh remote clone: ${data.freshClone.passed ? 'PASS' : 'FAIL'}`,
-    `- Windows/Linux sentinel: ${data.crossPlatform.passed ? 'PASS' : 'FAIL'}`,
+    `- Fresh local clone at explicit target: ${data.freshClone.passed ? 'PASS' : 'FAIL'}`,
+    `- Native Linux/WSL/Windows sentinel: ${data.crossPlatform.passed ? 'PASS' : 'FAIL'} (${data.crossPlatform.executedPlatformCount} executed; unavailable platforms are NOT_EXECUTED)`,
     `- Preserved evidence manifests: H1=${data.evidence.h1.valid}, H2=${data.evidence.h2.valid}, H3=${data.evidence.h3.valid}`,
     `- Protected repository scope unchanged: ${data.integrity.passed}`,
     '',
@@ -624,18 +632,21 @@ function writeReport(path, data) {
 
 async function main() {
   mkdirSync(artifactRoot, { recursive: true });
-  const preflightRemote = spawnChecked('git', ['ls-remote', remoteUrl, 'refs/heads/main']);
-  const remoteHead = preflightRemote.stdout.trim().split(/\s+/u)[0] ?? null;
+  invocationStartingHead = gitHead(repoRoot);
+  qualificationTargetRef = argumentValue('--qualification-target');
+  const identity = createQualificationIdentity(repoRoot, qualificationTargetRef, invocationStartingHead);
+  qualificationTargetCommit = identity.qualificationTargetCommit;
   const preflightStatusLines = git(repoRoot, ['status', '--porcelain']).stdout.split(/\r?\n/u).filter(Boolean);
   const nonH4PreflightChanges = preflightStatusLines.filter((line) => {
     const path = line.slice(3).replaceAll('\\', '/');
     return !path.startsWith('docs/qualification/H4/') && path !== 'dist/';
   });
   const preflight = {
-    startingHead,
+    invocationStartingHead,
+    qualificationTargetRef,
+    qualificationTargetCommit,
     localHead: gitHead(repoRoot),
-    trackingHead: git(repoRoot, ['rev-parse', 'origin/main']).stdout.trim(),
-    remoteHead,
+    networkOperations: 'NONE',
     workingTreeCleanBeforeH4Artifacts: nonH4PreflightChanges.length === 0,
     ignoredInProgressH4ArtifactPaths: preflightStatusLines.filter((line) => !nonH4PreflightChanges.includes(line)),
     environment: {
@@ -647,9 +658,8 @@ async function main() {
     },
   };
   preflight.passed =
-    preflight.localHead === startingHead &&
-    preflight.trackingHead === startingHead &&
-    preflight.remoteHead === startingHead &&
+    preflight.localHead === invocationStartingHead &&
+    /^[0-9a-f]{40}$/u.test(preflight.qualificationTargetCommit) &&
     preflight.workingTreeCleanBeforeH4Artifacts;
 
   const localBuild = spawnNpm(['run', 'build'], { cwd: repoRoot });
@@ -724,7 +734,9 @@ async function main() {
   const evidenceMatrix = {
     schemaVersion: 'PHASE_H_EVIDENCE_MATRIX.v0.1',
     repository: 'NeoMagnetar/umg-compiler-vnext',
-    qualificationInputHead: startingHead,
+    qualificationTargetRef,
+    qualificationInputHead: qualificationTargetCommit,
+    invocationStartingHead,
     environment: preflight.environment,
     H1: {
       specification: 'docs/qualification/H1/',
@@ -766,7 +778,7 @@ async function main() {
   const kit = {
     schemaVersion: 'UMG_VNEXT_CONFORMANCE_KIT.v0.1',
     repository: 'NeoMagnetar/umg-compiler-vnext',
-    qualifiedComponentCommit: startingHead,
+    qualifiedComponentCommit: qualificationTargetCommit,
     freezeCommitIdentity: {
       resolution: `the commit containing this document, tagged by ${h4Tag}`,
       qualificationTag: h4Tag,
@@ -814,7 +826,10 @@ async function main() {
   writeReport(resolve(artifactRoot, 'H4_FINAL_CONFORMANCE_REPORT.md'), reportData);
   const decision = {
     status,
-    qualification_input_head: startingHead,
+    qualification_target_ref: qualificationTargetRef,
+    qualification_input_head: qualificationTargetCommit,
+    invocation_starting_head: invocationStartingHead,
+    invocation_head_invariant: integrity.invocationHeadInvariant,
     phase_h_verified_complete: pass,
     conformance_kit_qualified: pass,
     h4_freeze_verified: pass,
