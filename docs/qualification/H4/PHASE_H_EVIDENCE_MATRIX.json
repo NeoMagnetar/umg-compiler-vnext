@@ -1,13 +1,15 @@
 {
   "schemaVersion": "PHASE_H_EVIDENCE_MATRIX.v0.1",
   "repository": "NeoMagnetar/umg-compiler-vnext",
-  "qualificationInputHead": "d3796e1afe0c9fc84fff06c3fa0b19b754a436c9",
+  "qualificationTargetRef": "compiler-vnext-v0.1.0-experimental-h4-qualified",
+  "qualificationInputHead": "c505f9a7f23010574733c8c03c4162af5317a5eb",
+  "invocationStartingHead": "40049dab383f6f582046c76ef7b772c09ae11bd8",
   "environment": {
     "node": "v24.15.0",
     "npm": "11.12.1",
-    "platform": "win32",
+    "platform": "linux",
     "arch": "x64",
-    "osRelease": "10.0.19045"
+    "osRelease": "6.6.87.2-microsoft-standard-WSL2"
   },
   "H1": {
     "specification": "docs/qualification/H1/",
@@ -44,9 +46,9 @@
         "corpus.root"
       ],
       "fingerprints": [
-        "AA0C970F1262FF69C075E39C1C18057F2C3BA3C4F9760B290A57EAA563923D55",
-        "AA0C970F1262FF69C075E39C1C18057F2C3BA3C4F9760B290A57EAA563923D55",
-        "AA0C970F1262FF69C075E39C1C18057F2C3BA3C4F9760B290A57EAA563923D55"
+        "37F8B31F0060013694D29E2A172962C1EFA379D1AE30AEFB156E6A087E35676D",
+        "37F8B31F0060013694D29E2A172962C1EFA379D1AE30AEFB156E6A087E35676D",
+        "37F8B31F0060013694D29E2A172962C1EFA379D1AE30AEFB156E6A087E35676D"
       ],
       "identical": true,
       "summaries": [

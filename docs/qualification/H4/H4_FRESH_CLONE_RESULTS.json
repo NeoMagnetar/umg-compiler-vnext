@@ -1,7 +1,16 @@
 {
-  "source": "remote main",
-  "head": "d3796e1afe0c9fc84fff06c3fa0b19b754a436c9",
+  "source": "local invocation repository",
+  "qualificationTargetRef": "compiler-vnext-v0.1.0-experimental-h4-qualified",
+  "qualificationTargetCommit": "c505f9a7f23010574733c8c03c4162af5317a5eb",
+  "head": "c505f9a7f23010574733c8c03c4162af5317a5eb",
   "clone": {
+    "status": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": "",
+    "ok": true
+  },
+  "checkout": {
     "status": 0,
     "signal": null,
     "stdout": "",
@@ -11,7 +20,7 @@
   "npm_ci": {
     "status": 0,
     "signal": null,
-    "stdout": "\nadded 9 packages, and audited 10 packages in 2s\n\n2 packages are looking for funding\n  run `npm fund` for details\n\nfound 0 vulnerabilities\n",
+    "stdout": "\nadded 9 packages, and audited 10 packages in 1s\n\n2 packages are looking for funding\n  run `npm fund` for details\n\nfound 0 vulnerabilities\n",
     "stderr": "",
     "ok": true
   },
@@ -40,7 +49,7 @@
   },
   "h2": {
     "schemaVersion": "UMG_VNEXT_CONFORMANCE_RESULT.v0.1",
-    "head": "d3796e1afe0c9fc84fff06c3fa0b19b754a436c9",
+    "head": "c505f9a7f23010574733c8c03c4162af5317a5eb",
     "summary": {
       "total": 13,
       "passed": 13,
@@ -49,7 +58,7 @@
       "conformant": true
     },
     "uniqueRequirementIds": 39,
-    "fingerprint": "AA0C970F1262FF69C075E39C1C18057F2C3BA3C4F9760B290A57EAA563923D55",
+    "fingerprint": "0BA829A8CB9D937F8B0A497479513CF074E7610746F1B4810FEA3684845BDA51",
     "caseOutcomes": [
       {
         "caseId": "CC-001",
@@ -205,7 +214,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/javascript/basic-compile/index.mjs"
             ],
             "status": 0,
@@ -216,7 +225,7 @@
           },
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/javascript/basic-compile/failure-handling.mjs"
             ],
             "status": 0,
@@ -233,7 +242,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/typescript/basic-compile/run.mjs"
             ],
             "status": 0,
@@ -250,7 +259,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/cli/run.mjs"
             ],
             "status": 0,
@@ -267,7 +276,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/conformance/run.mjs"
             ],
             "status": 0,
@@ -284,7 +293,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/server-adapter/smoke-test.mjs"
             ],
             "status": 0,

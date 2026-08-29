@@ -1,10 +1,10 @@
 # H4 Final Conformance Report
 
 - Status: `VNEXT_PHASE_H4_FINAL_CONFORMANCE_GATE_FREEZE_PASS`
-- Qualification input head: `d3796e1afe0c9fc84fff06c3fa0b19b754a436c9`
-- Pre-flight local/tracking/remote HEAD equal: true
+- Explicit qualification target: `compiler-vnext-v0.1.0-experimental-h4-qualified` -> `c505f9a7f23010574733c8c03c4162af5317a5eb`
+- Invocation starting HEAD invariant: true (`40049dab383f6f582046c76ef7b772c09ae11bd8`)
 - Pre-flight working tree clean: true
-- Environment: Node v24.15.0, npm 11.12.1, win32/x64, OS 10.0.19045
+- Environment: Node v24.15.0, npm 11.12.1, linux/x64, OS 6.6.87.2-microsoft-standard-WSL2
 - H1 integrity: PASS (31/31 hashes)
 - H2 positive: 13/13 PASS
 - H2 requirement IDs: 39/39
@@ -12,8 +12,8 @@
 - H4 determinism sentinel: 3/3 complete, identical=true
 - H3 examples: 5/5 PASS
 - Normative/public boundary audit: PASS
-- Fresh remote clone: PASS
-- Windows/Linux sentinel: PASS
+- Fresh local clone at explicit target: PASS
+- Native Linux/WSL/Windows sentinel: PASS (1 executed; unavailable platforms are NOT_EXECUTED)
 - Preserved evidence manifests: H1=true, H2=true, H3=true
 - Protected repository scope unchanged: true
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "UMG_VNEXT_CONFORMANCE_KIT.v0.1",
   "repository": "NeoMagnetar/umg-compiler-vnext",
-  "qualifiedComponentCommit": "d3796e1afe0c9fc84fff06c3fa0b19b754a436c9",
+  "qualifiedComponentCommit": "c505f9a7f23010574733c8c03c4162af5317a5eb",
   "freezeCommitIdentity": {
     "resolution": "the commit containing this document, tagged by compiler-vnext-v0.1.0-experimental-h4-qualified",
     "qualificationTag": "compiler-vnext-v0.1.0-experimental-h4-qualified"

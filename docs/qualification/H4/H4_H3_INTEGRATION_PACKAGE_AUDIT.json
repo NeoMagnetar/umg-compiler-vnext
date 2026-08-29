@@ -97,7 +97,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/javascript/basic-compile/index.mjs"
             ],
             "status": 0,
@@ -108,7 +108,7 @@
           },
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/javascript/basic-compile/failure-handling.mjs"
             ],
             "status": 0,
@@ -125,7 +125,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/typescript/basic-compile/run.mjs"
             ],
             "status": 0,
@@ -142,7 +142,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/cli/run.mjs"
             ],
             "status": 0,
@@ -159,7 +159,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/conformance/run.mjs"
             ],
             "status": 0,
@@ -176,7 +176,7 @@
         "executions": [
           {
             "command": [
-              "C:\\Program Files\\nodejs\\node.exe",
+              "/home/neomagnetar/.nvm/versions/node/v24.15.0/bin/node",
               "examples/server-adapter/smoke-test.mjs"
             ],
             "status": 0,
