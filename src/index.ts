@@ -32,3 +32,4 @@ export {
   validateTraceEventAgainstRegistry,
 } from './trace-event-registry.js';
 export * from './types.js';
+export { H5_PROFILE, compileProfessionalH5 } from './h5-professional.js';
