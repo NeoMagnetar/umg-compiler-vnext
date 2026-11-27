@@ -10,7 +10,10 @@ type Relation = { source: string; target: string; type: string };
 type Position = { id: string; kind: string; scope: string; tier: number; order: number };
 type Binding = { blockId: string; lane: string; kind: string; sourceMoltId?: string };
 type Source = { id: string; neostacks: Stack[]; neoblocks: Block[]; molts: Molt[]; relations: Relation[] };
-type Overlay = { sourceId: string; sourceSha256: string; nodes: Position[]; edges: Relation[] };
+type Prerequisite = { producerId: string; consumerId: string };
+type Recursive = { profile: 'umg.h5.recursive-geometry.v0.1'; edges: Relation[];
+  addPrerequisites: Prerequisite[]; removePrerequisites: Prerequisite[] };
+type Overlay = { sourceId: string; sourceSha256: string; nodes: Position[]; edges: Relation[]; recursive?: Recursive };
 type Composition = { sourceDigest: string; controllerId: string; bindings: Binding[] };
 const laneKinds = new Map([
   ['Trigger', 'reviewed-selection'], ['Directive', 'source-directive'],
@@ -41,6 +44,39 @@ function acyclic(edges: Map<string, string[]>, code: string) {
     visited.add(id);
   }
   for (const id of edges.keys()) visit(id);
+}
+
+function compileRecursive(graph: Recursive, blocks: Map<string, Block>, prerequisites: Map<string, string[]>) {
+  check(graph?.profile === 'umg.h5.recursive-geometry.v0.1' &&
+    Object.keys(graph).length === 4 &&
+    [graph.edges, graph.addPrerequisites, graph.removePrerequisites].every(rows => Array.isArray(rows) && rows.length <= 128),
+    'H5_RECURSIVE_GEOMETRY');
+  const parents = new Map<string, string>(), peers: Relation[] = [], seen = new Set<string>();
+  for (const { source, target, type } of graph.edges) {
+    const from = blocks.get(source), to = blocks.get(target);
+    const key = JSON.stringify([source, target, type]);
+    check(from && to && from.parent === to.parent && source !== target && !seen.has(key) &&
+      (type === 'coordinator_child' || type === 'peer_exchange'), 'H5_BLOCK_RELATION_INVALID');
+    seen.add(key);
+    if (type === 'peer_exchange') peers.push({ source, target, type });
+    else {
+      check(!parents.has(target), 'H5_BLOCK_MULTIPLE_COORDINATORS');
+      parents.set(target, source);
+    }
+  }
+  acyclic(new Map([...parents].map(([child, parent]) => [child, [parent]])), 'H5_BLOCK_COORDINATION_CYCLE');
+  const touched = new Set<string>();
+  for (const [adding, rows] of [[false, graph.removePrerequisites], [true, graph.addPrerequisites]] as const) {
+    for (const { producerId, consumerId } of rows) {
+      const key = JSON.stringify([producerId, consumerId]), prior = prerequisites.get(consumerId) ?? [];
+      check(blocks.has(producerId) && blocks.has(consumerId) && producerId !== consumerId &&
+        !touched.has(key) && prior.includes(producerId) !== adding, 'H5_PREREQUISITE_EDIT_INVALID');
+      touched.add(key);
+      prerequisites.set(consumerId, adding ? [...prior, producerId] : prior.filter(id => id !== producerId));
+    }
+  }
+  return { blockCoordination: [...parents].map(([childId, coordinatorId]) => ({ childId, coordinatorId })),
+    blockPeerExchange: peers, recursiveGeometry: graph };
 }
 
 /** Compile source-bound declarations. Authentication and owner review are caller responsibilities. */
@@ -115,6 +151,7 @@ export function compileProfessionalH5(input: { manifest: string; overlay: Overla
     seen.add(key);
     if (type === 'requires') prerequisites.set(from, [...(prerequisites.get(from) ?? []), to]);
   }
+  const recursive = overlay.recursive === undefined ? null : compileRecursive(overlay.recursive, blocks, prerequisites);
   acyclic(prerequisites, 'H5_PREREQUISITE_CYCLE');
   const provenance = { sourceId: source.id, manifestSha256: sourceDigest, overlayDigest: sha256Canonical(overlay),
     compositionDigest: sha256Canonical(composition) };
@@ -132,7 +169,7 @@ export function compileProfessionalH5(input: { manifest: string; overlay: Overla
       ...binding, scope: blocks.get(binding.blockId)!.parent, sourceDigest,
       resolution: binding.sourceMoltId ? 'source-record-pinned' : 'requires-reviewed-invocation',
     })),
-    relations: { source: source.relations, peerExchange,
+    relations: { source: source.relations, peerExchange, ...(recursive ?? {}),
       coordination: [...parents].map(([childId, coordinatorId]) => ({ childId, coordinatorId })),
       prerequisites: [...prerequisites].flatMap(([consumerId, ids]) => ids.map(producerId => ({ producerId, consumerId }))),
     },
