@@ -47,3 +47,39 @@ for (const [rows, error] of [[bindings.slice(1), /H5_CONTEXT_REQUIRED/], [[...bi
 assert.throws(() => compileProfessionalH5(fixture([{ source: 'intake', target: 'review', type: 'requires' }])), /H5_PREREQUISITE_CYCLE/);
 assert.throws(() => compileProfessionalH5(fixture([{ source: 'intake', target: 'missing', type: 'requires' }])), /H5_SOURCE_RELATION_INVALID/);
 console.log('H5 professional compiler contract passed');
+
+const recursive = fixture();
+const authored = JSON.parse(recursive.manifest);
+authored.neoblocks.find(block => block.id === 'review').parent = 'controller';
+recursive.manifest = JSON.stringify(authored);
+const revisedDigest = createHash('sha256').update(recursive.manifest).digest('hex');
+recursive.overlay.nodes.find(node => node.id === 'review').scope = 'controller';
+recursive.overlay.sourceSha256 = revisedDigest;
+recursive.composition.sourceDigest = revisedDigest;
+const prereq = { producerId: 'intake', consumerId: 'review' };
+recursive.overlay.recursive = {
+  profile: 'umg.h5.recursive-geometry.v0.1',
+  edges: [
+    { source: 'intake', target: 'review', type: 'coordinator_child' },
+    { source: 'intake', target: 'review', type: 'peer_exchange' },
+  ],
+  addPrerequisites: [],
+  removePrerequisites: [prereq],
+};
+const added = compileProfessionalH5(recursive);
+assert.deepEqual(added.runtimeSpec.relations.blockCoordination, [{ coordinatorId: 'intake', childId: 'review' }]);
+assert.equal(added.runtimeSpec.relations.blockPeerExchange.length, 1);
+assert.deepEqual(added.runtimeSpec.relations.prerequisites, []);
+assert.deepEqual(added.runtimeSpec.relations.source, authored.relations);
+assert.deepEqual(added.receipt.grantedCapabilities, []);
+const cycle = structuredClone(recursive);
+cycle.overlay.recursive.removePrerequisites = [];
+cycle.overlay.recursive.addPrerequisites = [{ producerId: 'review', consumerId: 'intake' }];
+assert.throws(() => compileProfessionalH5(cycle), /H5_PREREQUISITE_CYCLE/);
+const coordinationCycle = structuredClone(recursive);
+coordinationCycle.overlay.recursive.edges.push({ source: 'review', target: 'intake', type: 'coordinator_child' });
+assert.throws(() => compileProfessionalH5(coordinationCycle), /H5_BLOCK_COORDINATION_CYCLE/);
+const invalid = structuredClone(recursive);
+invalid.overlay.recursive.edges[0].target = 'child';
+assert.throws(() => compileProfessionalH5(invalid), /H5_BLOCK_RELATION_INVALID/);
+console.log('H5 recursive geometry and prerequisite edits passed');
